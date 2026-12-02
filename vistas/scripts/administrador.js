@@ -957,6 +957,7 @@ async function Editar_INSUMO() {
         document.getElementById('edit-insumo-nombre').value = '';
         document.getElementById('edit-insumo-unidad').value = '';
         document.getElementById('edit-insumo-stock').value = '';
+        document.getElementById('edit-insumo-costo').value = '';
 
         // Carga proveedores en el select
         await cargarSelectProveedoresEditar();
@@ -975,6 +976,7 @@ function onCambiarInsumoEditar() {
         document.getElementById('edit-insumo-nombre').value = '';
         document.getElementById('edit-insumo-unidad').value = '';
         document.getElementById('edit-insumo-stock').value = '';
+        document.getElementById('edit-insumo-costo').value = '';
         document.getElementById('edit-insumo-proveedor').value = '';
         return;
     }
@@ -996,6 +998,7 @@ function onCambiarInsumoEditar() {
             document.getElementById('edit-insumo-nombre').value = i.NOMBRE;
             document.getElementById('edit-insumo-unidad').value = i.UNIDAD;
             document.getElementById('edit-insumo-stock').value = i.STOCK;
+            document.getElementById('edit-insumo-costo').value = i.COSTO_COMPRA ?? i.COSTO ?? '';
             
             // Selecciona el proveedor actual (o '' si no tiene)
             const provSelect = document.getElementById('edit-insumo-proveedor');
@@ -1045,6 +1048,16 @@ async function guardarEdicionInsumo(e) {
     
     const stock = document.getElementById('edit-insumo-stock').value;
     if (stock) payload.stock = parseFloat(stock);
+
+    const costo = document.getElementById('edit-insumo-costo').value;
+    if (costo !== '') {
+        const costoNumerico = Number(costo);
+        if (!Number.isFinite(costoNumerico) || costoNumerico < 0) {
+            mostrarNotificacion('El costo total de compra debe ser un número mayor o igual a cero.');
+            return;
+        }
+        payload.costo_compra = costoNumerico;
+    }
     
     const proveedorId = document.getElementById('edit-insumo-proveedor').value;
     if (proveedorId === 'null') {
