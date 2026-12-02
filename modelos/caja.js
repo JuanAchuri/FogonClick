@@ -71,6 +71,17 @@ module.exports = {
         return (await baseDatos.ejecutar('SELECT id_cliente, nombre, cedula, correo FROM cliente WHERE nombre = $1 LIMIT 1', [datos.nombre])).rows[0] || null;
     },
 
+    async clientesPorCedula(cedula) {
+        return (await baseDatos.ejecutar(
+            `SELECT id_cliente, nombre, cedula, correo
+             FROM cliente
+             WHERE cedula ILIKE $1
+             ORDER BY cedula ASC
+             LIMIT 10`,
+            [`${String(cedula || '').trim()}%`]
+        )).rows;
+    },
+
     async clientePorId(id) {
         return (await baseDatos.ejecutar(
             'SELECT id_cliente, nombre, cedula, correo FROM cliente WHERE id_cliente = $1 LIMIT 1',
@@ -186,8 +197,8 @@ module.exports = {
         return (await baseDatos.ejecutar('SELECT id_producto, cantidad FROM detalle_pedido', [])).rows; 
     },
     
-    async ultimaFactura() { 
-        return (await baseDatos.ejecutar('SELECT id_pedido FROM factura ORDER BY id_factura DESC LIMIT 1', [])).rows; 
+    async ultimaFactura() {
+        return (await baseDatos.ejecutar('SELECT COALESCE(MAX(id_factura), 0)::int AS id_factura FROM factura', [])).rows;
     },
 
     async descontarStockEnTransaccion(conexion, detalles) {
