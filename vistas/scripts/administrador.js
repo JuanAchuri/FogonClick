@@ -6,6 +6,14 @@ const URL_API = '/api/admin';
 
 // Variable para controlar auto-refresh de inventario
 let intervaloInventario = null;
+let periodoEstadisticasActual = 'diario';
+let serieEstadisticasActual = [];
+const etiquetasPeriodoEstadisticas = {
+    diario: 'Diario',
+    semanal: 'Semanal',
+    mensual: 'Mensual',
+    anual: 'Anual'
+};
 
 
 // NAVEGACIÓN ENTRE SECCIONES
@@ -1540,6 +1548,7 @@ async function cargarEstadisticas() {
 }
 
 async function cambiarPeriodoEstadisticas(periodo) {
+    periodoEstadisticasActual = periodo;
     document.querySelectorAll('.estadistica-periodo').forEach(boton => {
         boton.classList.toggle('activo', boton.dataset.periodo === periodo);
     });
@@ -1557,14 +1566,161 @@ async function cargarEstadisticasPorPeriodo(periodo) {
         if (!respuesta.ok || !datos.success) throw new Error(datos.message || 'No se pudieron cargar las estadísticas.');
         if (ventas) ventas.textContent = String(datos.ventas_totales || 0);
         if (recaudado) recaudado.textContent = `$${formatearPrecioAdmin(datos.dinero_recaudado || 0)}`;
+        serieEstadisticasActual = Array.isArray(datos.serie) ? datos.serie : [];
         dibujarGraficaEstadisticas('grafica-ventas-periodo', datos.serie || [], 'ventas', '#e94560');
         dibujarGraficaEstadisticas('grafica-recaudado-periodo', datos.serie || [], 'recaudado', '#54a0ff');
     } catch (error) {
+        serieEstadisticasActual = [];
         if (ventas) ventas.textContent = '0';
         if (recaudado) recaudado.textContent = '$0';
         dibujarGraficaEstadisticas('grafica-ventas-periodo', [], 'ventas', '#e94560');
         dibujarGraficaEstadisticas('grafica-recaudado-periodo', [], 'recaudado', '#54a0ff');
         console.error('Error cargando estadísticas por periodo:', error);
+    }
+}
+
+function textoKPIEstadisticas(id, fallback = '-') {
+    return String(document.getElementById(id)?.textContent || fallback).trim() || fallback;
+}
+
+function dibujarTarjetaKPIExportacion(pdf, x, y, ancho, alto, etiqueta, valor, color) {
+    pdf.setFillColor(248, 249, 252);
+    pdf.setDrawColor(222, 225, 232);
+    pdf.roundedRect(x, y, ancho, alto, 3, 3, 'FD');
+    pdf.setFillColor(...color);
+    pdf.roundedRect(x, y, 3, alto, 1.5, 1.5, 'F');
+    pdf.setTextColor(85, 91, 105);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.text(etiqueta, x + 7, y + 8);
+    pdf.setTextColor(31, 36, 48);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(valor.length > 22 ? 9 : 12);
+    const lineas = pdf.splitTextToSize(valor, ancho - 12);
+    pdf.text(lineas.slice(0, 2), x + 7, y + 17);
+}
+
+function dibujarGraficaExportacion(pdf, canvasId, titulo, x, y, ancho, alto, campo) {
+    pdf.setFillColor(255, 255, 255);
+    pdf.setDrawColor(222, 225, 232);
+    pdf.roundedRect(x, y, ancho, alto, 4, 4, 'FD');
+    pdf.setTextColor(43, 48, 60);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10);
+    pdf.text(titulo, x + 7, y + 10);
+
+    const tieneDatos = serieEstadisticasActual.some(item => Number(item?.[campo] || 0) > 0);
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !tieneDatos) {
+        pdf.setTextColor(115, 121, 134);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(9);
+        pdf.text('Sin datos disponibles para este periodo.', x + 7, y + alto / 2 + 3);
+        return;
+    }
+
+    const imagen = canvas.toDataURL('image/png', 1.0);
+    pdf.addImage(imagen, 'PNG', x + 7, y + 14, ancho - 14, alto - 20, undefined, 'FAST');
+}
+
+async function exportarEstadisticasPDF() {
+    const boton = document.getElementById('btn-exportar-estadisticas');
+    const estado = document.getElementById('estado-exportacion-estadisticas');
+    const JsPDF = window.jspdf?.jsPDF;
+
+    if (!JsPDF) {
+        if (estado) estado.textContent = 'No se pudo cargar el generador PDF.';
+        mostrarNotificacion('No se pudo cargar el generador PDF.');
+        return;
+    }
+
+    if (boton) {
+        boton.disabled = true;
+        boton.classList.add('generando');
+        const texto = boton.querySelector('span');
+        if (texto) texto.textContent = 'Generando…';
+    }
+    if (estado) estado.textContent = 'Preparando reporte ejecutivo…';
+
+    try {
+        const pdf = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const anchoPagina = pdf.internal.pageSize.getWidth();
+        const altoPagina = pdf.internal.pageSize.getHeight();
+        const margen = 15;
+        const anchoContenido = anchoPagina - margen * 2;
+        const ahora = new Date();
+        const fechaHora = ahora.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+        const fechaArchivo = [ahora.getFullYear(), String(ahora.getMonth() + 1).padStart(2, '0'), String(ahora.getDate()).padStart(2, '0')].join('-');
+        const periodo = etiquetasPeriodoEstadisticas[periodoEstadisticasActual] || 'Diario';
+
+        pdf.setFillColor(31, 36, 48);
+        pdf.rect(0, 0, anchoPagina, 38, 'F');
+        pdf.setFillColor(233, 69, 96);
+        pdf.circle(margen + 7, 18, 7, 'F');
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(16);
+        pdf.text('FogonClick', margen + 18, 16);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(11);
+        pdf.text('Reporte ejecutivo de estadísticas', margen + 18, 24);
+        pdf.setFontSize(9);
+        pdf.text(`Periodo: ${periodo}`, anchoPagina - margen, 16, { align: 'right' });
+        pdf.text(`Generado: ${fechaHora}`, anchoPagina - margen, 24, { align: 'right' });
+
+        const kpis = [
+            ['Pedidos hoy', textoKPIEstadisticas('dash-pedidos', '0'), [233, 69, 96]],
+            ['Ventas hoy', textoKPIEstadisticas('dash-ventas', '$0'), [84, 160, 180]],
+            ['Empleados activos', textoKPIEstadisticas('dash-empleados-activos', '0'), [91, 141, 239]],
+            ['Producto más vendido', textoKPIEstadisticas('dash-top'), [242, 153, 74]],
+            ['Producto menos vendido', textoKPIEstadisticas('dash-bottom'), [125, 104, 174]],
+            ['Pedidos en total', textoKPIEstadisticas('dash-pedidos-total', '0'), [76, 175, 80]],
+            ['Gastos', textoKPIEstadisticas('dash-gastos', '$0'), [225, 91, 87]],
+            ['Ingresos', textoKPIEstadisticas('dash-ingresos', '$0'), [46, 166, 153]],
+            ['Ganancias', textoKPIEstadisticas('dash-ganancias', '$0'), [67, 120, 196]]
+        ];
+        pdf.setTextColor(31, 36, 48);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(12);
+        pdf.text('Resumen de indicadores', margen, 49);
+
+        const separacion = 4;
+        const tarjetaAncho = (anchoContenido - separacion * 2) / 3;
+        const tarjetaAlto = 25;
+        kpis.forEach((kpi, indice) => {
+            const columna = indice % 3;
+            const fila = Math.floor(indice / 3);
+            dibujarTarjetaKPIExportacion(pdf, margen + columna * (tarjetaAncho + separacion), 54 + fila * (tarjetaAlto + separacion), tarjetaAncho, tarjetaAlto, kpi[0], kpi[1], kpi[2]);
+        });
+
+        pdf.setTextColor(31, 36, 48);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(12);
+        pdf.text('Comportamiento del periodo', margen, 151);
+        const graficaAncho = (anchoContenido - 8) / 2;
+        dibujarGraficaExportacion(pdf, 'grafica-ventas-periodo', 'Ventas por periodo', margen, 157, graficaAncho, 73, 'ventas');
+        dibujarGraficaExportacion(pdf, 'grafica-recaudado-periodo', 'Dinero recaudado', margen + graficaAncho + 8, 157, graficaAncho, 73, 'recaudado');
+
+        pdf.setDrawColor(222, 225, 232);
+        pdf.line(margen, altoPagina - 18, anchoPagina - margen, altoPagina - 18);
+        pdf.setTextColor(105, 111, 124);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        pdf.text(`FogonClick · Reporte ${periodo} · ${fechaHora}`, margen, altoPagina - 10);
+        pdf.text('Página 1 de 1', anchoPagina - margen, altoPagina - 10, { align: 'right' });
+        pdf.save(`Reporte_Estadisticas_FogonClick_${fechaArchivo}.pdf`);
+        if (estado) estado.textContent = 'Reporte PDF descargado correctamente.';
+    } catch (error) {
+        console.error('Error exportando estadísticas a PDF:', error);
+        if (estado) estado.textContent = 'No se pudo generar el reporte PDF.';
+        mostrarNotificacion('No se pudo generar el reporte PDF.');
+    } finally {
+        if (boton) {
+            boton.disabled = false;
+            boton.classList.remove('generando');
+            const texto = boton.querySelector('span');
+            if (texto) texto.textContent = 'Exportar PDF';
+        }
     }
 }
 
