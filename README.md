@@ -175,8 +175,8 @@ Restaurante1.1/
 |   |-- Proyecto BDA.pdf
 |   |-- RE.drawio.pdf
 |   |-- RE.drawio.png
-|   |-- Credenciales.txt
-|   `-- README.md
+|   |-- Manual.pdf
+|   `-- Diccionario.pdf
 |-- middlewares/
 |   `-- autenticacion.js
 |-- modelos/
