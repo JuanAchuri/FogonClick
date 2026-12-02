@@ -1280,11 +1280,12 @@ router.get('/insumos/:id', async (req, res) => {
 router.put('/insumos/:id', async (req, res) => {
     try {
         const body = req.body || {};
+        const idInsumo = Number(req.params.id);
         const stock = Number(body.stock);
-        if (Object.keys(body).length !== 1 || !Object.hasOwn(body, 'stock') || !Number.isFinite(stock) || stock < 0) {
+        if (!Number.isInteger(idInsumo) || idInsumo <= 0 || Object.keys(body).length !== 1 || !Object.hasOwn(body, 'stock') || !Number.isFinite(stock) || stock < 0) {
             return res.status(400).json({ success: false, message: 'Envía únicamente un stock válido mayor o igual a cero.' });
         }
-        const rows = await db.actualizarStock(req.params.id, stock);
+        const rows = await db.actualizarStock(idInsumo, stock);
         if (!rows.length) return res.status(404).json({ success: false, message: 'Insumo no encontrado.' });
         res.json({ success: true, message: 'Stock actualizado correctamente.' });
     } catch (error) {
