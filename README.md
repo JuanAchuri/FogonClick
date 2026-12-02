@@ -131,8 +131,7 @@ Estas credenciales corresponden al ambiente de demostracion indicado por el equi
 
 | Rol | Correo | Contrasena |
 | --- | --- | --- |
-| Administrador | `admin@gmail.com` | `123456` |
-| Administrador alternativo, si esta creado | `juan.achuri010@gmail.com` | `123456` |
+| Administrador | `admi@gmail.com` | `123456` |
 | Caja | `caja@gmail.com` | `123456` |
 | Cocina o cocinero | `cocina@gmail.com` | `123456` |
 
