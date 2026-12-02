@@ -242,12 +242,26 @@ router.get('/estadisticas/mas-vendido', async (_req, res) => {
     }
 });
 
-// Suma el valor del inventario: stock de cada insumo por su costo unitario.
+router.get('/estadisticas/resumen-adicional', async (req, res) => {
+    try {
+        const resumen = await db.resumenEstadisticasAdicionales(req.employee.id_empresa);
+        res.json({
+            success: true,
+            producto_menos_vendido: resumen?.producto_menos_vendido || '-',
+            pedidos_total: Number(resumen?.pedidos_total || 0),
+            empleados_activos: Number(resumen?.empleados_activos || 0)
+        });
+    } catch (error) {
+        fail(res, error, 'Error al consultar el resumen adicional');
+    }
+});
+
+// Suma únicamente los costos registrados de los insumos.
 router.get('/estadisticas/gastos', async (_req, res) => {
     try {
         const { insumos } = await datosPanel();
         const total = insumos.reduce(
-            (sum, i) => sum + Number(i.stock) * Number(i.costo),
+            (sum, i) => sum + Number(i.costo),
             0
         );
 
@@ -280,7 +294,7 @@ router.get('/estadisticas/ganancias', async (_req, res) => {
         );
 
         const gastos = insumos.reduce(
-            (sum, i) => sum + Number(i.stock) * Number(i.costo),
+            (sum, i) => sum + Number(i.costo),
             0
         );
 
