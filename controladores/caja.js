@@ -1401,7 +1401,7 @@ router.get('/ultima-factura', async (_req, res) => {
 
         res.json({
             success: true,
-            ultimo_id: rows[0]?.id_pedido || 0
+            ultimo_id: rows[0]?.id_factura || 0
         });
     } catch (error) {
         res.status(error.status || 500).json({
@@ -1409,6 +1409,25 @@ router.get('/ultima-factura', async (_req, res) => {
             message: 'Error al consultar factura',
             error: error.message
         });
+    }
+});
+
+router.get('/clientes', async (req, res) => {
+    try {
+        const cedula = String(req.query.cedula || '').trim();
+        if (!cedula) return res.json({ success: true, clientes: [] });
+        const rows = await db.clientesPorCedula(cedula);
+        res.json({
+            success: true,
+            clientes: rows.map(cliente => ({
+                ID: cliente.id_cliente,
+                NOMBRE: cliente.nombre,
+                CEDULA: cliente.cedula,
+                CORREO: cliente.correo || ''
+            }))
+        });
+    } catch (error) {
+        res.status(error.status || 500).json({ success: false, message: 'No se pudieron consultar los clientes.', error: error.message });
     }
 });
 
