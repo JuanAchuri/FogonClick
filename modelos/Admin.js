@@ -48,6 +48,24 @@ async function panelDatos(idCompletado) {
     return { pedidos, pagos, insumos, detalles, productos };
 }
 
+async function resumenEstadisticasAdicionales(idEmpresa) {
+    return uno(`
+        SELECT
+            (SELECT p.nombre
+             FROM producto p
+             LEFT JOIN detalle_pedido dp ON dp.id_producto = p.id_producto
+             GROUP BY p.id_producto, p.nombre
+             ORDER BY COALESCE(SUM(dp.cantidad), 0) ASC, p.nombre ASC
+             LIMIT 1) AS producto_menos_vendido,
+            (SELECT COUNT(*)::int FROM pedido) AS pedidos_total,
+            (SELECT COUNT(*)::int
+             FROM empleado e
+             JOIN estado_empleado ee ON ee.id_estadoemp = e.id_estadoemp
+             WHERE e.id_empresa = $1 AND LOWER(TRIM(ee.estado)) = 'activo') AS empleados_activos`,
+        [idEmpresa]
+    );
+}
+
 async function listarInsumosPorVencer() {
     return filas(`
         SELECT i.id_insumo, i.nombre, i.stock, i.fec_vencimiento,
@@ -401,7 +419,7 @@ async function listarFacturas() {
 
 module.exports = {
     auth: baseDatos.auth,
-    empleadosDeEmpresa, empleadoActivo, panelDatos, listarInsumosPorVencer, resumenEstadisticasHoy, estadisticasVentasPorPeriodo, categoriaPorNombre, crearCategoria,
+    empleadosDeEmpresa, empleadoActivo, panelDatos, resumenEstadisticasAdicionales, listarInsumosPorVencer, resumenEstadisticasHoy, estadisticasVentasPorPeriodo, categoriaPorNombre, crearCategoria,
     unidadPorNombre, unidadPorAbreviatura, crearUnidad, listarUnidades, rolPorId, crearUsuario,
     crearEmpleado, eliminarUsuario, eliminarEmpleado, pedidosDeEmpleado,
     actualizarUsuario, actualizarEmpleado, crearProveedor, proveedorPorId,
