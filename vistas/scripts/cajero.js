@@ -1016,9 +1016,14 @@ function actualizarCamposIdentificacionCliente() {
 
 // Ajusta los campos del formulario según el medio de pago seleccionado.
 function actualizarCamposFormaPago() {
-    const esCredito = document.getElementById('FormaPago').value === '2';
-    document.getElementById('GrupoVencimiento').hidden = !esCredito;
-    document.getElementById('FechaVencimientoPago').required = esCredito;
+    const formaPago = document.getElementById('FormaPago');
+    const grupoVencimiento = document.getElementById('GrupoVencimiento');
+    const fechaVencimiento = document.getElementById('FechaVencimientoPago');
+    if (!formaPago) return;
+
+    const esCredito = formaPago.value === '2';
+    if (grupoVencimiento) grupoVencimiento.hidden = !esCredito;
+    if (fechaVencimiento) fechaVencimiento.required = esCredito;
 }
 
 
@@ -1028,7 +1033,8 @@ function actualizarCamposFormaPago() {
 async function confirmarPago() {
     const idsCamposCliente = [
         'Cliente', 'CedulaCliente', 'TipoDocumentoCliente', 'TipoClienteFactura',
-        'RazonSocialCliente', 'DVCliente', 'CorreoCliente'
+        'RazonSocialCliente', 'DVCliente', 'CorreoCliente', 'FormaPago',
+        'MetodoPago', 'FechaVencimientoPago', 'ReferenciaPago'
     ];
     if (idsCamposCliente.some(id => !document.getElementById(id))) {
         console.error('El formulario de cliente está incompleto: faltan elementos del HTML.');
