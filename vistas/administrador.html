@@ -10,7 +10,8 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
         <script src="notificaciones.js"></script>
         <script src="solicitudAutenticada.js"></script>
-        <script src="scripts/administrador.js?v=20261202-estadisticas-auth-dom" defer></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+        <script src="scripts/administrador.js?v=20261202-estadisticas-pdf" defer></script>
     
         <link rel="stylesheet" href="Personalizacion.css">
     <script src="personalizacion.js" defer></script>
@@ -85,8 +86,16 @@
                     <!-- Estadisticas -->
                     <section id="estadisticas" class="admin-section active">
                         
-                        <h2 class="section-title">Estadisticas:</h2>
-                        <br>
+                        <div class="section-header estadisticas-cabecera">
+                            <h2 class="section-title">Estadisticas:</h2>
+                            <div class="header-actions">
+                                <button id="btn-exportar-estadisticas" type="button" class="btn-primary btn-sm" onclick="exportarEstadisticasPDF()">
+                                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                                    <span>Exportar PDF</span>
+                                </button>
+                            </div>
+                        </div>
+                        <p id="estado-exportacion-estadisticas" class="estado-exportacion-estadisticas" role="status" aria-live="polite"></p>
 
                         <!-- Estadísticas - FILA 1 -->
                         <div class="estadisticas-grid">
