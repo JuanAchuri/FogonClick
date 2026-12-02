@@ -29,6 +29,8 @@ let factusInvoicePdfPublicUrl = '';
 let factusInvoiceNumber = '';
 let factusEmailSending = false;
 let factusEmailSent = false;
+let clientesSugeridos = new Map();
+let consultaClientesId = 0;
 
 // ARRANCAR LA PANTALLA Y CARGAR DATOS
 document.addEventListener('DOMContentLoaded', () => {
@@ -949,11 +951,46 @@ function inicializarEventos() {
     const tipoCliente = document.getElementById('TipoClienteFactura');
     if (tipoCliente) tipoCliente.addEventListener('change', actualizarCamposIdentificacionCliente);
 
+    const cedulaCliente = document.getElementById('CedulaCliente');
+    if (cedulaCliente) cedulaCliente.addEventListener('input', sugerirClientesPorCedula);
+
     const formaPago = document.getElementById('FormaPago');
     if (formaPago) formaPago.addEventListener('change', actualizarCamposFormaPago);
 
     actualizarCamposIdentificacionCliente();
     actualizarCamposFormaPago();
+}
+
+// Consulta cédulas existentes y completa los datos cuando se selecciona una.
+async function sugerirClientesPorCedula() {
+    const campo = document.getElementById('CedulaCliente');
+    const lista = document.getElementById('SugerenciasClientes');
+    if (!campo || !lista) return;
+    const cedula = campo.value.trim();
+    lista.innerHTML = '';
+    clientesSugeridos.clear();
+    if (!cedula) return;
+
+    const consultaActual = ++consultaClientesId;
+    try {
+        const respuesta = await fetch(`${URL_CAJA}/clientes?cedula=${encodeURIComponent(cedula)}`);
+        const datos = await respuesta.json();
+        if (consultaActual !== consultaClientesId || !datos.success) return;
+        (datos.clientes || []).forEach(cliente => {
+            clientesSugeridos.set(String(cliente.CEDULA), cliente);
+            const opcion = document.createElement('option');
+            opcion.value = cliente.CEDULA;
+            opcion.label = `${cliente.NOMBRE}${cliente.CORREO ? ` · ${cliente.CORREO}` : ''}`;
+            lista.appendChild(opcion);
+        });
+        const cliente = clientesSugeridos.get(cedula);
+        if (cliente) {
+            document.getElementById('Cliente').value = cliente.NOMBRE || '';
+            document.getElementById('CorreoCliente').value = cliente.CORREO || '';
+        }
+    } catch (error) {
+        console.warn('No se pudieron consultar sugerencias de clientes:', error);
+    }
 }
 
 // Muestra u oculta campos fiscales según el tipo de documento del cliente.
