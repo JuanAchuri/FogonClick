@@ -262,7 +262,10 @@ function leerDatosCorreccionClienteFactura() {
 
 // Cambia la vista del cajero entre las secciones disponibles.
 function mostrarSeccion(seccion) {
-    sessionStorage.setItem('panel_caja_activo', seccion);
+    const seccionSolicitada = seccion === 'reportes' ? 'reportar' : seccion;
+    const target = document.getElementById(seccionSolicitada) || document.getElementById('ventas');
+    const seccionActiva = target?.id || 'ventas';
+    sessionStorage.setItem('panel_caja_activo', seccionActiva);
     document.querySelectorAll('.admin-section').forEach(sec => {
         sec.classList.remove('active');
     });
@@ -270,10 +273,9 @@ function mostrarSeccion(seccion) {
         nav.classList.remove('active');
     });
 
-    const target = document.getElementById(seccion);
     if (target) target.classList.add('active');
 
-    const btn = document.querySelector(`.nav-item[data-section="${seccion}"]`);
+    const btn = document.querySelector(`.nav-item[data-section="${seccionActiva}"]`);
     if (btn) btn.classList.add('active');
 }
 
