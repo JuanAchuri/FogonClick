@@ -1390,8 +1390,8 @@ body {
 .estadistica-graficas {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 48px;
-    row-gap: 24px;
+    column-gap: 64px;
+    row-gap: 36px;
     margin-top: 22px;
     margin-bottom: 32px;
 }
