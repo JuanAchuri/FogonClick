@@ -175,12 +175,6 @@ CREATE TABLE factura (
     FOREIGN KEY (id_empresa) REFERENCES empresa(id_empresa) ON DELETE RESTRICT
 );
 
---Creamos una vista de las facturas del año 2025
-CREATE OR REPLACE VIEW vista_facturas_2025 AS
-SELECT id_factura, total, fec_creacion, url_factura, id_pedido, id_empresa
-FROM factura
-WHERE EXTRACT(YEAR FROM fec_creacion) = 2025;
-
 CREATE TABLE pago (
     id_pago SERIAL,
     monto numeric NOT NULL CHECK (monto >= 0),
@@ -199,10 +193,16 @@ INSERT INTO unidad_medida (nombre, abreviatura) VALUES ('gramos', 'g'), ('kilogr
 INSERT INTO estado_pedido (estado) VALUES ('pendiente'), ('preparacion'), ('completado'), ('cancelado');
 INSERT INTO metodo_pago (metodo) VALUES ('efectivo'), ('factus_pay_qr');
 
+--Creamos una vista de las facturas del año 2025
+CREATE OR REPLACE VIEW vista_facturas_2025 AS
+SELECT id_factura, total, fec_creacion, url_factura, id_pedido, id_empresa
+FROM factura
+WHERE EXTRACT(YEAR FROM fec_creacion) = 2025;
+
 --Creamos el esquema para los datos eliminados
 CREATE SCHEMA eliminados;
 
---Creamos las tablas para los datos eliminados
+--Creamos las tabla para los proveedores eliminados
 CREATE TABLE eliminados.proveedor (
     id_eliminado SERIAL,
     id_proveedor int NOT NULL,
@@ -214,7 +214,7 @@ CREATE TABLE eliminados.proveedor (
     PRIMARY KEY (id_eliminado)
 );
 
---Creamos la funcion (procedimiento) para el trigger de proveedor
+--Creamos la funcionpara el trigger de proveedor
 CREATE OR REPLACE FUNCTION registrar_proveedor_eliminado()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -243,3 +243,225 @@ CREATE TRIGGER tr_before_delete_proveedor
 BEFORE DELETE ON proveedor
 FOR EACH ROW
 EXECUTE FUNCTION registrar_proveedor_eliminado();
+
+--Creamos las tabla para los empleados eliminados
+CREATE TABLE eliminados.empleado (
+    id_eliminado SERIAL,
+    id_empleado int NOT NULL,
+    nombre varchar(100) NOT NULL,
+    telefono varchar(30) NOT NULL,
+    cedula varchar(50) NOT NULL,
+    id_rol int NOT NULL,
+    id_estadoemp int NOT NULL,
+    id_usuario int NOT NULL,
+    id_empresa int NOT NULL,
+    fecha_eliminacion timestamp with time zone NOT NULL DEFAULT now(),
+    PRIMARY KEY (id_eliminado)
+);
+
+--Creamos la funcionpara el trigger de empleados
+CREATE OR REPLACE FUNCTION registrar_empleado_eliminado()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO eliminados.empleado (
+        id_empleado,
+        nombre,
+        telefono,
+        cedula,
+        id_rol,
+        id_estadoemp,
+        id_usuario,
+        id_empresa
+    )
+    VALUES (
+        OLD.id_empleado,
+        OLD.nombre,
+        OLD.telefono,
+        OLD.cedula,
+        OLD.id_rol,
+        OLD.id_estadoemp,
+        OLD.id_usuario,
+        OLD.id_empresa
+    );
+
+    RETURN OLD;
+END;
+$$
+LANGUAGE plpgsql;
+
+--Creamos el trigger sobre la tabla empleado
+CREATE TRIGGER tr_before_delete_empleado
+BEFORE DELETE ON empleado
+FOR EACH ROW
+EXECUTE FUNCTION registrar_empleado_eliminado();
+
+
+--Creamos las tabla para los insumos eliminados
+CREATE TABLE eliminados.insumo (
+    id_eliminado SERIAL,
+    id_insumo int NOT NULL,
+    nombre varchar(100) NOT NULL,
+    stock numeric NOT NULL,
+    fec_vencimiento date NOT NULL,
+    costo numeric NOT NULL,
+    id_proveedor int,
+    id_unidad int NOT NULL,
+    fecha_eliminacion timestamp with time zone NOT NULL DEFAULT now(),
+    PRIMARY KEY (id_eliminado)
+);
+
+--Creamos la funcionpara el trigger de insumos
+CREATE OR REPLACE FUNCTION registrar_insumo_eliminado()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO eliminados.insumo (
+        id_insumo,
+        nombre,
+        stock,
+        fec_vencimiento,
+        costo,
+        id_proveedor,
+        id_unidad
+    )
+    VALUES (
+        OLD.id_insumo,
+        OLD.nombre,
+        OLD.stock,
+        OLD.fec_vencimiento,
+        OLD.costo,
+        OLD.id_proveedor,
+        OLD.id_unidad
+    );
+
+    RETURN OLD;
+END;
+$$
+LANGUAGE plpgsql;
+
+--Creamos el trigger sobre la tabla insumo
+CREATE TRIGGER tr_before_delete_insumo
+BEFORE DELETE ON insumo
+FOR EACH ROW
+EXECUTE FUNCTION registrar_insumo_eliminado();
+
+
+--Creamos las tabla para los productos eliminados
+CREATE TABLE eliminados.producto (
+    id_eliminado SERIAL,
+    id_producto int NOT NULL,
+    nombre varchar(100) NOT NULL,
+    precio numeric NOT NULL,
+    descripcion text NOT NULL,
+    url_foto text NOT NULL,
+    id_categoria int,
+    fecha_eliminacion timestamp with time zone NOT NULL DEFAULT now(),
+    PRIMARY KEY (id_eliminado)
+);
+
+--Creamos la funcionpara el trigger de productos
+CREATE OR REPLACE FUNCTION registrar_producto_eliminado()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO eliminados.producto (
+        id_producto,
+        nombre,
+        precio,
+        descripcion,
+        url_foto,
+        id_categoria
+    )
+    VALUES (
+        OLD.id_producto,
+        OLD.nombre,
+        OLD.precio,
+        OLD.descripcion,
+        OLD.url_foto,
+        OLD.id_categoria
+    );
+
+    RETURN OLD;
+END;
+$$
+LANGUAGE plpgsql;
+
+--Creamos el trigger sobre la tabla producto
+CREATE TRIGGER tr_before_delete_producto
+BEFORE DELETE ON producto
+FOR EACH ROW
+EXECUTE FUNCTION registrar_producto_eliminado();
+
+--Creamos las tabla para los recetas eliminados
+CREATE TABLE eliminados.receta (
+    id_eliminado SERIAL,
+    id_receta int NOT NULL,
+    nombre varchar(100) NOT NULL,
+    descripcion text NOT NULL,
+    id_producto int NOT NULL,
+    fecha_eliminacion timestamp with time zone NOT NULL DEFAULT now(),
+    PRIMARY KEY (id_eliminado)
+);
+
+--Creamos la funcionpara el trigger de recetas
+CREATE OR REPLACE FUNCTION registrar_receta_eliminada()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO eliminados.receta (
+        id_receta,
+        nombre,
+        descripcion,
+        id_producto
+    )
+    VALUES (
+        OLD.id_receta,
+        OLD.nombre,
+        OLD.descripcion,
+        OLD.id_producto
+    );
+
+    RETURN OLD;
+END;
+$$
+LANGUAGE plpgsql;
+
+--Creamos el trigger sobre la tabla receta
+CREATE TRIGGER tr_before_delete_receta
+BEFORE DELETE ON receta
+FOR EACH ROW
+EXECUTE FUNCTION registrar_receta_eliminada();
+
+
+--Creamos las tabla para los detalled de las recetas eliminados
+CREATE TABLE eliminados.detalle_receta (
+    id_eliminado SERIAL,
+    id_insumo int NOT NULL,
+    id_receta int NOT NULL,
+    cantidad numeric NOT NULL,
+    fecha_eliminacion timestamp with time zone NOT NULL DEFAULT now(),
+    PRIMARY KEY (id_eliminado)
+);
+
+--Creamos la funcionpara el trigger de detalle de recetas
+CREATE OR REPLACE FUNCTION registrar_detalle_receta_eliminado()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO eliminados.detalle_receta (
+        id_insumo,
+        id_receta,
+        cantidad
+    )
+    VALUES (
+        OLD.id_insumo,
+        OLD.id_receta,
+        OLD.cantidad
+    );
+
+    RETURN OLD;
+END;
+$$
+LANGUAGE plpgsql;
+
+--Creamos el trigger sobre la tabla detalle_receta
+CREATE TRIGGER tr_before_delete_detalle_receta
+BEFORE DELETE ON detalle_receta
+FOR EACH ROW
+EXECUTE FUNCTION registrar_detalle_receta_eliminado();
