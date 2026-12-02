@@ -156,6 +156,13 @@ module.exports = {
     async insumoParaCaja(id) { 
         return (await baseDatos.ejecutar('SELECT i.id_insumo, i.nombre, i.stock, i.fec_vencimiento, i.costo, i.id_proveedor, i.id_unidad, p.nombre AS proveedor, u.nombre AS unidad, u.abreviatura FROM insumo i LEFT JOIN proveedor p ON p.id_proveedor = i.id_proveedor JOIN unidad_medida u ON u.id_unidad = i.id_unidad WHERE i.id_insumo = $1 LIMIT 1', [id])).rows[0] || null; 
     },
+
+    async actualizarStock(id, stock) {
+        return (await baseDatos.ejecutar(
+            'UPDATE insumo SET stock = $1 WHERE id_insumo = $2 RETURNING id_insumo, stock',
+            [stock, id]
+        )).rows;
+    },
     
     async productosParaCaja() { 
         return (await baseDatos.ejecutar(
@@ -202,34 +209,71 @@ module.exports = {
     },
 
     async descontarStockEnTransaccion(conexion, detalles) {
+        const requerimientos = new Map();
+
+        const agregarRequerimiento = (idInsumo, cantidad) => {
+            const id = Number(idInsumo);
+            const cantidadNumerica = Number(cantidad);
+            if (!Number.isInteger(id) || id <= 0 || !Number.isFinite(cantidadNumerica) || cantidadNumerica <= 0) {
+                const error = new Error('La receta o el producto directo tiene una cantidad de insumo inválida.');
+                error.status = 409;
+                throw error;
+            }
+            requerimientos.set(id, (requerimientos.get(id) || 0) + cantidadNumerica);
+        };
+
         for (const detalle of detalles) {
             const recetas = await conexion.query(
                 'SELECT r.id_receta FROM receta r WHERE r.id_producto = $1',
                 [detalle.id_producto]
             );
-            for (const receta of recetas.rows) {
-                const ingredientes = await conexion.query(
-                    'SELECT dr.id_insumo, dr.cantidad FROM detalle_receta dr WHERE dr.id_receta = $1',
-                    [receta.id_receta]
-                );
-                for (const ingrediente of ingredientes.rows) {
-                    const insumo = await conexion.query(
-                        'SELECT i.stock FROM insumo i WHERE i.id_insumo = $1 FOR UPDATE',
-                        [ingrediente.id_insumo]
+            if (recetas.rows.length) {
+                for (const receta of recetas.rows) {
+                    const ingredientes = await conexion.query(
+                        'SELECT dr.id_insumo, dr.cantidad FROM detalle_receta dr WHERE dr.id_receta = $1',
+                        [receta.id_receta]
                     );
-                    const disponible = Number(insumo.rows[0]?.stock || 0);
-                    const requerido = Number(ingrediente.cantidad) * Number(detalle.cantidad);
-                    if (!insumo.rows[0] || disponible < requerido) {
-                        const error = new Error(`Stock insuficiente para el insumo ${ingrediente.id_insumo}.`);
-                        error.status = 409;
-                        throw error;
+                    for (const ingrediente of ingredientes.rows) {
+                        agregarRequerimiento(
+                            ingrediente.id_insumo,
+                            Number(ingrediente.cantidad) * Number(detalle.cantidad)
+                        );
                     }
-                    await conexion.query(
-                        'UPDATE insumo SET stock = stock - $1 WHERE id_insumo = $2',
-                        [requerido, ingrediente.id_insumo]
-                    );
                 }
+                continue;
             }
+
+            // Los productos sin receta se relacionan con el insumo homónimo.
+            // Se descuenta dentro de la misma transacción para que no dependan
+            // de una segunda petición del navegador después de pagar.
+            const directo = await conexion.query(
+                `SELECT i.id_insumo
+                 FROM producto p
+                 JOIN insumo i ON LOWER(TRIM(i.nombre)) = LOWER(TRIM(p.nombre))
+                 WHERE p.id_producto = $1
+                 LIMIT 1`,
+                [detalle.id_producto]
+            );
+            if (directo.rows[0]) {
+                agregarRequerimiento(directo.rows[0].id_insumo, Number(detalle.cantidad));
+            }
+        }
+
+        for (const [idInsumo, requerido] of requerimientos) {
+            const insumo = await conexion.query(
+                'SELECT stock FROM insumo WHERE id_insumo = $1 FOR UPDATE',
+                [idInsumo]
+            );
+            const disponible = Number(insumo.rows[0]?.stock);
+            if (!insumo.rows[0] || !Number.isFinite(disponible) || disponible < requerido) {
+                const error = new Error(`Stock insuficiente para el insumo ${idInsumo}.`);
+                error.status = 409;
+                throw error;
+            }
+            await conexion.query(
+                'UPDATE insumo SET stock = stock - $1 WHERE id_insumo = $2',
+                [requerido, idInsumo]
+            );
         }
     },
 
