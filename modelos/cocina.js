@@ -4,7 +4,12 @@ const baseDatos = require('./baseDatos');
 module.exports = {
     async pedidosParaTablero() {
         const pedidos = await baseDatos.ejecutar(
-            'SELECT p.id_pedido, p.fec_creacion, ep.estado, c.nombre AS cliente_nombre, c.cedula AS cliente_cedula FROM pedido p JOIN estado_pedido ep ON ep.id_estadoped = p.id_estadoped JOIN cliente c ON c.id_cliente = p.id_cliente ORDER BY p.fec_creacion DESC',
+            `SELECT p.id_pedido, p.fec_creacion, ep.estado, c.nombre AS cliente_nombre, c.cedula AS cliente_cedula
+             FROM pedido p
+             JOIN estado_pedido ep ON ep.id_estadoped = p.id_estadoped
+             JOIN cliente c ON c.id_cliente = p.id_cliente
+             WHERE (p.fec_creacion AT TIME ZONE 'America/Bogota')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'America/Bogota')::date
+             ORDER BY p.fec_creacion DESC`,
             []
         );
         const resultado = [];
