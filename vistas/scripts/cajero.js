@@ -1187,20 +1187,8 @@ async function confirmarPago() {
         const datos = await res.json();
 
         if (datos.success) {
-            // Descontar stock de productos directos (insumos)
-            try {
-                await descontarStockProductosDirectos(carrito);
-            } catch (errStock) {
-                console.error('Error descontando stock directo:', errStock);
-            }
-
-            // Descontar stock de recetas (productos normales)
-            try {
-                await procesarDescuentoStockIndirecto(carrito);
-            } catch (errStock) {
-                console.error('Error descontando stock de recetas:', errStock);
-            }
-
+            // El backend ya validó y descontó el inventario dentro de la
+            // misma transacción que creó el pedido y registró el pago.
             await cargarInventarioParaCatalogo();
 
             // Efectivo también termina en la misma ventana de comprobante que
@@ -1346,25 +1334,14 @@ async function finalizarPagoFactusPay(payment) {
         error: ''
     });
 
-    const productosReales = carrito.filter((item) => !FACTUS_PAY_TEST_IDS.has(item.id));
-    const inventarioPromise = (async () => {
-        await descontarStockProductosDirectos(productosReales);
-        await procesarDescuentoStockIndirecto(productosReales);
-    })().then(
-        () => null,
-        error => error
-    );
-
     const invoiceResult = await emitirFacturaFactus(payment);
-    const inventoryError = await inventarioPromise;
-    if (inventoryError) console.error('El pago se confirmó, pero hubo un error al actualizar inventario:', inventoryError);
     await cargarInventarioParaCatalogo();
     limpiarTodo({ preservarModalFactusPay: true });
     mostrarResultadoFactura({
         payment,
         invoice: invoiceResult.invoice,
         status: invoiceResult.success ? 'Factura emitida correctamente' : 'Pago confirmado; factura pendiente',
-        error: [invoiceResult.error, inventoryError ? 'El inventario no se pudo actualizar completamente.' : ''].filter(Boolean).join(' ')
+        error: invoiceResult.error || ''
     });
     document.getElementById('FactusPayCerrar').disabled = false;
 }
@@ -1767,106 +1744,6 @@ function limpiarTodo({ preservarModalFactusPay = false } = {}) {
     actualizarCamposFormaPago();
     cargarNumeroFactura();
 }
-
-
-// DESCONTAR INSUMOS CUANDO EL PEDIDO YA SE PAGÓ
-
-// Busca la receta de un producto con sus insumos y cantidades requeridas.
-async function obtenerRecetaProducto(idProducto) {
-    const resRecetas = await fetch(`${URL_CAJA}/recetas`);
-    if (!resRecetas.ok) throw new Error('HTTP ' + resRecetas.status);
-    const datosRecetas = await resRecetas.json();
-    if (!datosRecetas.success) throw new Error(datosRecetas.message);
-
-    const receta = datosRecetas.recetas.find(r => r.PRODUCTO_ID === idProducto);
-    if (!receta) return null;
-
-    const resDetalle = await fetch(`${URL_CAJA}/recetas/${receta.ID}`);
-    if (!resDetalle.ok) throw new Error('HTTP ' + resDetalle.status);
-    const datosDetalle = await resDetalle.json();
-    if (!datosDetalle.success) throw new Error(datosDetalle.message);
-
-    return {
-        id_receta: receta.ID,
-        insumos: datosDetalle.detalles || []
-    };
-}
-
-// Resta del inventario la cantidad de un insumo consumido por la venta.
-async function descontarStockInsumo(idInsumo, cantidadADescontar) {
-    const resGet = await fetch(`${URL_CAJA}/insumos/${idInsumo}`);
-    if (!resGet.ok) throw new Error('HTTP ' + resGet.status);
-    const datosGet = await resGet.json();
-    if (!datosGet.success) throw new Error(datosGet.message);
-
-    const stockActual = parseFloat(datosGet.insumo.STOCK);
-    if (stockActual < cantidadADescontar) {
-        throw new Error(`Stock insuficiente para el insumo ID ${idInsumo}. Hay ${stockActual}, necesita ${cantidadADescontar}`);
-    }
-
-    const nuevoStock = stockActual - cantidadADescontar;
-
-    const resPut = await fetch(`${URL_CAJA}/insumos/${idInsumo}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stock: nuevoStock })
-    });
-    if (!resPut.ok) throw new Error('HTTP ' + resPut.status);
-    const datosPut = await resPut.json();
-    if (!datosPut.success) throw new Error(datosPut.message);
-}
-
-// Descuenta insumos según las recetas de los productos vendidos.
-async function procesarDescuentoStockIndirecto(itemsCarrito) {
-    for (const item of itemsCarrito) {
-        const receta = await obtenerRecetaProducto(item.id);
-        if (!receta) continue;
-
-        for (const insumo of receta.insumos) {
-            const cantidadTotal = parseFloat(insumo.CANTIDAD) * item.cantidad;
-            await descontarStockInsumo(insumo.ID_INSUMO, cantidadTotal);
-        }
-    }
-
-    return { success: true, message: 'Stock indirecto descontado correctamente' };
-}
-
-
-// Descuenta productos vendidos directamente desde el inventario de insumos.
-async function descontarStockProductosDirectos(itemsCarrito) {
-    for (const item of itemsCarrito) {
-        // Busca si es producto directo (insumo con mismo nombre)
-        const resInsumos = await fetch(`${URL_CAJA}/insumos`);
-        if (!resInsumos.ok) continue;
-        const datosInsumos = await resInsumos.json();
-        if (!datosInsumos.success || !datosInsumos.insumos) continue;
-
-        const insumoDirecto = datosInsumos.insumos.find(i => i.NOMBRE === item.nombre);
-        if (!insumoDirecto) continue; // El producto no tiene un insumo directo que descontar.
-
-        // Verifica si tiene receta (si tiene receta, ya se descontó en otro lado)
-        const resRecetas = await fetch(`${URL_CAJA}/recetas`);
-        if (resRecetas.ok) {
-            const datosRecetas = await resRecetas.json();
-            if (datosRecetas.success && datosRecetas.recetas) {
-                const tieneReceta = datosRecetas.recetas.some(r => r.PRODUCTO_ID === item.id);
-                if (tieneReceta) continue; // Ya se descontó por receta
-            }
-        }
-
-        // Descontar stock del insumo directo
-        const nuevoStock = parseFloat(insumoDirecto.STOCK) - item.cantidad;
-        const resPut = await fetch(`${URL_CAJA}/insumos/${insumoDirecto.ID}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ stock: nuevoStock })
-        });
-        if (!resPut.ok) throw new Error('HTTP ' + resPut.status);
-        const datosPut = await resPut.json();
-        if (!datosPut.success) throw new Error(datosPut.message);
-    }
-}
-
 
 
 // REPORTAR 
