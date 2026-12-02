@@ -716,7 +716,14 @@ router.put('/insumos/:id', async (req, res) => {
         }
 
         if (body.costo_compra !== undefined || body.costo !== undefined) {
-            changes.costo = Number(body.costo_compra ?? body.costo);
+            const costo = Number(body.costo_compra ?? body.costo);
+            if (!Number.isFinite(costo) || costo < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'El costo total de compra debe ser un número mayor o igual a cero.'
+                });
+            }
+            changes.costo = costo;
         }
 
         if (body.id_proveedor !== undefined) {
