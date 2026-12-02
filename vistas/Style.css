@@ -1316,6 +1316,22 @@ body {
     font-size: 1.5rem;
 }
 
+.estadisticas-cabecera {
+    margin-bottom: 8px;
+}
+
+.estado-exportacion-estadisticas {
+    min-height: 18px;
+    margin: 0 0 8px;
+    color: var(--fc-muted, #a6a6b5);
+    font-size: .82rem;
+}
+
+#btn-exportar-estadisticas.generando {
+    opacity: .75;
+    cursor: wait;
+}
+
 /* estadisticas */
 .estadisticas-grid {
     display: grid;
