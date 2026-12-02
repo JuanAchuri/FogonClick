@@ -985,8 +985,10 @@ async function sugerirClientesPorCedula() {
         });
         const cliente = clientesSugeridos.get(cedula);
         if (cliente) {
-            document.getElementById('Cliente').value = cliente.NOMBRE || '';
-            document.getElementById('CorreoCliente').value = cliente.CORREO || '';
+            const nombreCliente = document.getElementById('Cliente');
+            const correoCliente = document.getElementById('CorreoCliente');
+            if (nombreCliente) nombreCliente.value = cliente.NOMBRE || '';
+            if (correoCliente) correoCliente.value = cliente.CORREO || '';
         }
     } catch (error) {
         console.warn('No se pudieron consultar sugerencias de clientes:', error);
@@ -995,14 +997,21 @@ async function sugerirClientesPorCedula() {
 
 // Muestra u oculta campos fiscales según el tipo de documento del cliente.
 function actualizarCamposIdentificacionCliente() {
-    const esJuridica = document.getElementById('TipoClienteFactura').value === '1';
+    const tipoCliente = document.getElementById('TipoClienteFactura');
     const tipoDocumento = document.getElementById('TipoDocumentoCliente');
+    const grupoRazonSocial = document.getElementById('GrupoRazonSocial');
+    const razonSocial = document.getElementById('RazonSocialCliente');
+    const grupoDV = document.getElementById('GrupoDVCliente');
+    const etiquetaCliente = document.getElementById('EtiquetaCliente');
+    if (!tipoCliente || !tipoDocumento) return;
+
+    const esJuridica = tipoCliente.value === '1';
     if (esJuridica) tipoDocumento.value = '31';
-    const esNit = document.getElementById('TipoDocumentoCliente').value === '31';
-    document.getElementById('GrupoRazonSocial').hidden = !esJuridica;
-    document.getElementById('RazonSocialCliente').required = esJuridica;
-    document.getElementById('GrupoDVCliente').hidden = !esNit;
-    document.getElementById('EtiquetaCliente').textContent = esJuridica ? 'Nombre del contacto (opcional)' : 'Nombre del cliente';
+    const esNit = tipoDocumento.value === '31';
+    if (grupoRazonSocial) grupoRazonSocial.hidden = !esJuridica;
+    if (razonSocial) razonSocial.required = esJuridica;
+    if (grupoDV) grupoDV.hidden = !esNit;
+    if (etiquetaCliente) etiquetaCliente.textContent = esJuridica ? 'Nombre del contacto (opcional)' : 'Nombre del cliente';
 }
 
 // Ajusta los campos del formulario según el medio de pago seleccionado.
@@ -1017,6 +1026,16 @@ function actualizarCamposFormaPago() {
 
 // Revisa los datos del cliente, el inventario y el medio de pago elegido.
 async function confirmarPago() {
+    const idsCamposCliente = [
+        'Cliente', 'CedulaCliente', 'TipoDocumentoCliente', 'TipoClienteFactura',
+        'RazonSocialCliente', 'DVCliente', 'CorreoCliente'
+    ];
+    if (idsCamposCliente.some(id => !document.getElementById(id))) {
+        console.error('El formulario de cliente está incompleto: faltan elementos del HTML.');
+        mostrarNotificacion('No se pudo cargar completo el formulario del cliente. Recarga la página.');
+        return;
+    }
+
     // Lee los datos del cliente y de la forma de pago seleccionada.
     const cliente = document.getElementById('Cliente').value.trim();
     const cedulaCliente = document.getElementById('CedulaCliente').value.trim();
