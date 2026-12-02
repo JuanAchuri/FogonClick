@@ -1,6 +1,8 @@
 
 // URL base de la API del servidor backend
-const URL_API = 'http://localhost:3000/api/admin';
+// Ruta relativa para que solicitudAutenticada.js pueda adjuntar el Bearer
+// de sessionStorage tanto en desarrollo como en producción.
+const URL_API = '/api/admin';
 
 // Variable para controlar auto-refresh de inventario
 let intervaloInventario = null;
@@ -1547,17 +1549,19 @@ async function cambiarPeriodoEstadisticas(periodo) {
 async function cargarEstadisticasPorPeriodo(periodo) {
     const ventas = document.getElementById('estadisticas-ventas-periodo');
     const recaudado = document.getElementById('estadisticas-recaudado-periodo');
+    if (!ventas && !recaudado) return;
     try {
         const respuesta = await fetch(`${URL_API}/estadisticas/ventas-rango?periodo=${encodeURIComponent(periodo)}`);
+        if (respuesta.status === 401) return;
         const datos = await respuesta.json();
         if (!respuesta.ok || !datos.success) throw new Error(datos.message || 'No se pudieron cargar las estadísticas.');
-        ventas.textContent = String(datos.ventas_totales || 0);
-        recaudado.textContent = `$${formatearPrecioAdmin(datos.dinero_recaudado || 0)}`;
+        if (ventas) ventas.textContent = String(datos.ventas_totales || 0);
+        if (recaudado) recaudado.textContent = `$${formatearPrecioAdmin(datos.dinero_recaudado || 0)}`;
         dibujarGraficaEstadisticas('grafica-ventas-periodo', datos.serie || [], 'ventas', '#e94560');
         dibujarGraficaEstadisticas('grafica-recaudado-periodo', datos.serie || [], 'recaudado', '#54a0ff');
     } catch (error) {
-        ventas.textContent = '0';
-        recaudado.textContent = '$0';
+        if (ventas) ventas.textContent = '0';
+        if (recaudado) recaudado.textContent = '$0';
         dibujarGraficaEstadisticas('grafica-ventas-periodo', [], 'ventas', '#e94560');
         dibujarGraficaEstadisticas('grafica-recaudado-periodo', [], 'recaudado', '#54a0ff');
         console.error('Error cargando estadísticas por periodo:', error);
